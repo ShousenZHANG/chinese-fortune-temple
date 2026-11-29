@@ -14,6 +14,8 @@ from PIL import Image
 from scipy import ndimage
 
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'art'
+# The mountain backdrop is only drawn by the 3D court, which imports it so the 3D budget counts it (vite.config.ts).
+SCENE3D = Path(__file__).resolve().parent.parent / 'src' / 'scene3d' / 'assets'
 SPRITE_MAX = 480
 PAD = 8
 GRAIN = 3.0
@@ -33,8 +35,8 @@ def raw(directory: Path, art_id: str) -> Image.Image:
     return Image.open(matches[0])
 
 
-def webp(image: Image.Image, name: str, quality: int = 82) -> None:
-    image.save(OUT / f'{name}.webp', 'WEBP', quality=quality, method=6, alpha_quality=90)
+def webp(image: Image.Image, name: str, quality: int = 82, out: Path = OUT) -> None:
+    image.save(out / f'{name}.webp', 'WEBP', quality=quality, method=6, alpha_quality=90)
 
 
 def fit(image: Image.Image, longest: int) -> Image.Image:
@@ -104,7 +106,7 @@ def main(directory: Path) -> None:
     og = courtyard.resize((1200, 800), Image.LANCZOS).crop((0, 170, 1200, 800))
     og.save(OUT / 'og.jpg', 'JPEG', quality=85, optimize=True, progressive=True)
 
-    webp(raw(directory, 'G2').convert('RGB'), 'mountains', 80)
+    webp(raw(directory, 'G2').convert('RGB'), 'mountains', 80, SCENE3D)
     webp(paper(raw(directory, 'T1')), 'paper', 85)
     webp(raw(directory, 'S1').convert('RGB'), 'frame-share', 85)
     webp(raw(directory, 'S2').convert('RGB'), 'frame-wish', 85)

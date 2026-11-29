@@ -144,8 +144,109 @@ input[type="text"], input[type="number"], input[type="time"], input[type="month"
   box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 18%, transparent);
 }
 .spot:hover, .spot:focus-visible { background: var(--cinnabar); color: var(--paper-raised); }
-/* The 3D court (scene3d/court3d.ts) takes the painting's box. */
-.scene-3d canvas { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; }
+/* The 3D court (scene3d/): the canvas fills the painting's box under a sheet of rice paper; plaques, the 法名, the
+   guide's words and 进殿 are web elements floating on it. */
+.scene-3d { aspect-ratio: 2 / 1; touch-action: none; user-select: none; -webkit-user-select: none; }
+.scene-3d:focus-visible { outline-offset: -3px; }
+.scene-3d canvas { display: block; width: 100%; height: 100%; }
+.scene-3d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("/art/paper.webp") 0 0 / 512px repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.35;
+}
+.labels-3d { position: absolute; inset: 0; pointer-events: none; }
+.plaque-3d {
+  pointer-events: auto;
+  padding: 0.15rem 0.55rem;
+  border: 2px solid var(--gamboge);
+  border-radius: 3px;
+  background: #26323a;
+  color: #f4d98a;
+  font: var(--step-0)/1.25 var(--font-kai);
+  letter-spacing: 0.15em;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+}
+.plaque-3d:hover, .plaque-3d:focus-visible { background: var(--cinnabar); color: var(--paper-raised); }
+.name-3d {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #fbf6ec 85%, transparent);
+  color: #3b2f2a;
+  font: var(--step--1)/1.35 var(--font-kai);
+  white-space: nowrap;
+}
+.say-3d {
+  max-width: 15em;
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border: 1.5px solid #3b2f2a;
+  border-radius: var(--radius);
+  background: #fbf6ec;
+  color: #3b2f2a;
+  font: var(--step-0)/1.5 var(--font-kai);
+}
+.enter-3d {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  z-index: 2;
+  transform: translateX(-50%);
+  border-color: var(--cinnabar);
+  background: var(--cinnabar);
+  color: var(--paper-raised);
+  font: var(--step-1)/1.2 var(--font-kai);
+  letter-spacing: 0.1em;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.3);
+}
+.stick-3d {
+  position: absolute;
+  z-index: 2;
+  width: 6rem;
+  height: 6rem;
+  margin: -3rem 0 0 -3rem;
+  border: 2px solid rgb(255 255 255 / 0.75);
+  border-radius: 50%;
+  background: rgb(59 47 42 / 0.18);
+  pointer-events: none;
+}
+.stick-3d::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -1.25rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.85);
+  transform: translate(var(--dx, 0px), var(--dy, 0px));
+}
+.hint-3d {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.5rem;
+  z-index: 2;
+  max-width: 70%;
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, #fbf6ec 80%, transparent);
+  color: #6b5b50;
+  font-size: var(--step--1);
+  pointer-events: none;
+}
+.hint-coarse { display: none; }
+@media (pointer: coarse) {
+  .hint-fine { display: none; }
+  .hint-coarse { display: inline; }
+}
+/* The 3D court has its own guide; the painted one steps aside. */
+.panorama.is-3d .guide { display: none; }
 .walker {
   position: absolute;
   z-index: 2;
@@ -265,6 +366,8 @@ a.hall-tile:hover { border-color: var(--cinnabar); }
 .does { max-width: 16em; font-size: var(--step--1); }
 
 @media (max-width: 760px) {
+  .scene-3d { aspect-ratio: 3 / 4; }
+  .plaque-3d { padding: 0.05rem 0.35rem; font-size: 0.8rem; letter-spacing: 0.05em; }
   .spot { padding: 0.05rem 0.3rem; font-size: 0.72rem; letter-spacing: 0.05em; }
   .guide { margin-top: -3.5rem; }
   .monk { height: 6.5rem; }
