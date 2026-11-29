@@ -52,10 +52,12 @@ class World {
   private readonly occluders: Object3D[];
   private readonly plaques = new Map<string, HTMLButtonElement>();
   private readonly nameTag = h('span', { class: 'name-3d', 'data-testid': 'pilgrim-name' });
-  private readonly words = h('p', { class: 'say-3d', role: 'status', hidden: true });
+  private readonly words = h('p', { class: 'say-3d', 'aria-hidden': 'true', hidden: true });
+  // Always rendered, so a screen reader hears what the guide says and when a door is reached.
+  private readonly spoken = h('p', { class: 'visually-hidden', role: 'status' });
   private readonly enter = h('button', { type: 'button', class: 'enter-3d', hidden: true });
   private readonly knob = h('span', { class: 'stick-3d', hidden: true, 'aria-hidden': 'true' });
-  private readonly hint = h('p', { class: 'hint-3d' });
+  private readonly hint = h('p', { class: 'hint-3d', id: 'hint-3d' });
   private readonly nameObject = label(this.nameTag, 0, 0, 0);
   private readonly wordsObject = label(this.words, 0, 0, 0);
   private readonly plaqueObjects: CSS2DObject[] = [];
@@ -77,6 +79,8 @@ class World {
   private atDoor: Place | null = null;
   returnTo: Place | null = null;
   private pendingPlace: Place | null = null;
+  private loading = false;
+  private loadFailed = false;
 
   constructor() {
     this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true }); // throws when WebGL 2 cannot start
@@ -101,9 +105,19 @@ class World {
     this.wordsObject.center.set(0, 1); // the words sit above and to the right of his head
     this.enter.addEventListener('click', () => this.goIn());
     this.follow.place(SPAWN.x, 0, SPAWN.z, SPAWN.yaw);
-    void loadModel().then((gltf) => this.populate(new KenneyFigure(gltf, 'pilgrim'), new KenneyFigure(gltf, 'monk')))
-      .catch(() => undefined); // the courtyard still stands, and every hall is a plaque or a tile away
+    this.load();
     new ResizeObserver(() => this.fit()).observe(this.canvas);
+  }
+
+  /** Loads the figures; after a failure the next showing of the courtyard tries again, and meanwhile a plaque goes
+   *  straight into its hall. */
+  private load(): void {
+    if (this.pilgrim || this.loading) return;
+    this.loadFailed = false;
+    this.loading = true;
+    loadModel().then((gltf) => this.populate(new KenneyFigure(gltf, 'pilgrim'), new KenneyFigure(gltf, 'monk')))
+      .catch(() => { this.loadFailed = true; })
+      .finally(() => { this.loading = false; });
   }
 
   private populate(pilgrimFigure: KenneyFigure, monkFigure: KenneyFigure): void {
@@ -113,6 +127,7 @@ class World {
       say: (text) => {
         this.words.textContent = text;
         this.words.hidden = false;
+        this.spoken.textContent = text;
       },
       hush: () => { this.words.hidden = true; },
     });
@@ -126,7 +141,9 @@ class World {
     this.view = view;
     this.hooks = hooks;
     this.relabel();
-    view.append(this.canvas, this.css.domElement, this.knob, this.enter, this.hint);
+    view.append(this.canvas, this.css.domElement, this.knob, this.enter, this.hint, this.spoken);
+    view.setAttribute('aria-describedby', 'hint-3d');
+    this.load();
     this.controls?.dispose();
     this.controls = new Controls(view, this.canvas, this.knob);
     this.keys?.abort();
@@ -166,7 +183,8 @@ class World {
   private walkTo(place: Place, focusEnter: boolean): void {
     this.focusEnterOnArrival = focusEnter;
     if (!this.pilgrim || !this.guide) {
-      this.pendingPlace = place;
+      if (this.loadFailed) location.hash = `#/${place.id}`;
+      else this.pendingPlace = place;
       return;
     }
     this.pendingPlace = null;
@@ -186,7 +204,7 @@ class World {
   }
 
   private key(event: KeyboardEvent): void {
-    if (this.enter.hidden) return;
+    if (this.enter.hidden || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     const onControl = (event.target as Element | null)?.closest('button, a');
     if (event.code === 'KeyE' || (event.key === 'Enter' && !onControl)) {
       event.preventDefault();
@@ -252,7 +270,10 @@ class World {
       const near = PLACES.find((p) => pilgrim.distanceTo(p.door) < DOOR_REACH) ?? null;
       if (near !== this.atDoor) {
         this.showEnter(near);
-        if (near && near === this.heading && this.focusEnterOnArrival && this.view?.contains(document.activeElement)) this.enter.focus();
+        if (near && near === this.heading) {
+          this.spoken.textContent = tr(`到了${near.name}门口，按 E 或回车进去。`, `At the ${placeName(near.name)}. Press E or Enter to go in.`);
+          if (this.focusEnterOnArrival && this.view?.contains(document.activeElement)) this.enter.focus();
+        }
       }
       if (this.heading && pilgrim.arrived) {
         this.heading = null;
@@ -263,9 +284,9 @@ class World {
       this.nameObject.position.set(pilgrim.x, y + 2.05, pilgrim.z);
       const monk = this.guide.walker;
       this.wordsObject.position.set(monk.x, groundAt(monk.x, monk.z) + 1.5, monk.z);
-      // Swing behind her only when she walks away from the camera: walking back or sideways by hand would otherwise turn
-      // the camera, which turns "back" and "sideways" with it, and she would walk in circles.
-      const swing = (pilgrim.walking && (!heading || want.forward > 0.3)) || (this.settle > 0 && !heading);
+      // By hand she walks relative to the camera, so the camera keeps its own heading: swinging it would turn "forward"
+      // with it and she would walk in circles. It swings behind her on a plaque's walk and as she arrives.
+      const swing = !heading && (pilgrim.walking || this.settle > 0);
       this.follow.update(dt, pilgrim.x, y, pilgrim.z, pilgrim.yaw, swing, now - (this.controls?.lastDrag ?? -Infinity), this.occluders, turn.yaw, turn.pitch);
       if ((this.nameCheck -= dt) <= 0) {
         this.nameCheck = 1; // the header's 换一个法名 changes it without telling anyone

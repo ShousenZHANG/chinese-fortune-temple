@@ -21,6 +21,16 @@ test('a plaque walks the pilgrim to its door, where 进殿 appears and E goes in
   await expect(page).toHaveURL(/\?scene=3d#\/qiuqian$/);
 });
 
+test('with the keyboard alone: Enter on a plaque walks there, the arrival is announced, and Enter goes in', async ({ page }) => {
+  await page.goto('/?scene=3d');
+  await page.getByRole('button', { name: '求签殿', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(enterButton(page)).toBeFocused(WALK);
+  await expect(view(page).getByRole('status')).toHaveText('到了求签殿门口，按 E 或回车进去。');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: '求签殿' })).toBeVisible();
+});
+
 test('coming back out, the pilgrim is at that door again, and walking away with the keys hides 进殿', async ({ page }) => {
   await walkToCoinHallAndGoIn(page);
   await page.getByRole('link', { name: '回中庭' }).click();
