@@ -4,7 +4,7 @@
 import { MathUtils, PerspectiveCamera, Raycaster, Vector3, type Object3D } from 'three';
 
 const DISTANCE = 5;
-const MIN_DISTANCE = 1.1;
+const MIN_DISTANCE = 0.45; // close enough that the camera never ends up beyond a 0.6 m wall
 const PIVOT = 1.5; // the camera orbits a point at chest height above her feet
 const LOOK_ABOVE = 0.55; // and looks a little above it, so she stands in the lower part of the picture
 const PITCH = { rest: 0.36, min: 0.08, max: 0.8 };

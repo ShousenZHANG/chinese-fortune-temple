@@ -91,40 +91,43 @@ function nearestFree(col: number, row: number): [number, number] {
   return [col, row];
 }
 
-/** A binary heap of cell indices ordered by f-score. */
+/** A binary heap of cells, each with the f-score it had when pushed (a cell improved later is pushed again, and the
+ *  stale entry is skipped when it comes off). */
 class Heap {
-  private readonly items: number[] = [];
-  private readonly score: Float32Array;
-  constructor(score: Float32Array) {
-    this.score = score;
-  }
+  private readonly keys: number[] = [];
+  private readonly cells: number[] = [];
   get size(): number {
-    return this.items.length;
+    return this.cells.length;
   }
-  push(item: number): void {
-    const a = this.items;
-    a.push(item);
-    for (let i = a.length - 1; i > 0;) {
+  private swap(i: number, j: number): void {
+    [this.keys[i], this.keys[j]] = [this.keys[j], this.keys[i]];
+    [this.cells[i], this.cells[j]] = [this.cells[j], this.cells[i]];
+  }
+  push(cell: number, key: number): void {
+    this.keys.push(key);
+    this.cells.push(cell);
+    for (let i = this.cells.length - 1; i > 0;) {
       const parent = (i - 1) >> 1;
-      if (this.score[a[parent]] <= this.score[a[i]]) break;
-      [a[parent], a[i]] = [a[i], a[parent]];
+      if (this.keys[parent] <= this.keys[i]) break;
+      this.swap(parent, i);
       i = parent;
     }
   }
   pop(): number {
-    const a = this.items;
-    const top = a[0];
-    const last = a.pop() as number;
-    if (a.length) {
-      a[0] = last;
+    const top = this.cells[0];
+    const lastKey = this.keys.pop() as number;
+    const lastCell = this.cells.pop() as number;
+    if (this.cells.length) {
+      this.keys[0] = lastKey;
+      this.cells[0] = lastCell;
       for (let i = 0; ;) {
         const l = 2 * i + 1;
         const r = l + 1;
         let m = i;
-        if (l < a.length && this.score[a[l]] < this.score[a[m]]) m = l;
-        if (r < a.length && this.score[a[r]] < this.score[a[m]]) m = r;
+        if (l < this.cells.length && this.keys[l] < this.keys[m]) m = l;
+        if (r < this.cells.length && this.keys[r] < this.keys[m]) m = r;
         if (m === i) break;
-        [a[m], a[i]] = [a[i], a[m]];
+        this.swap(m, i);
         i = m;
       }
     }
@@ -140,7 +143,6 @@ export function findPath(from: Spot, to: Spot): Spot[] {
   const start = sr * COLS + sc;
   const goal = gr * COLS + gc;
   const g = new Float32Array(COLS * ROWS).fill(Infinity);
-  const f = new Float32Array(COLS * ROWS).fill(Infinity);
   const came = new Int32Array(COLS * ROWS).fill(-1);
   const closed = new Uint8Array(COLS * ROWS);
   const h = (i: number) => {
@@ -149,9 +151,8 @@ export function findPath(from: Spot, to: Spot): Spot[] {
     return Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz);
   };
   g[start] = 0;
-  f[start] = h(start);
-  const open = new Heap(f);
-  open.push(start);
+  const open = new Heap();
+  open.push(start, h(start));
   while (open.size) {
     const current = open.pop();
     if (current === goal) break;
@@ -168,9 +169,8 @@ export function findPath(from: Spot, to: Spot): Spot[] {
         const cost = g[current] + (dr && dc ? Math.SQRT2 : 1);
         if (cost >= g[next]) continue;
         g[next] = cost;
-        f[next] = cost + h(next);
         came[next] = current;
-        open.push(next);
+        open.push(next, cost + h(next));
       }
     }
   }
@@ -179,7 +179,8 @@ export function findPath(from: Spot, to: Spot): Spot[] {
   for (let i = goal; i !== start && i >= 0; i = came[i]) cells.push(centreOf(i % COLS, Math.floor(i / COLS)));
   cells.reverse();
   if (!cells.length) return [to];
-  cells[cells.length - 1] = to;
+  // End exactly on the spot asked for, unless it lies in an obstacle: then on the nearest free cell's centre.
+  if (free(...cellOf(to))) cells[cells.length - 1] = to;
   // Straighten: from each point, go to the farthest later point in a clear line.
   const out: Spot[] = [];
   let at = from;
