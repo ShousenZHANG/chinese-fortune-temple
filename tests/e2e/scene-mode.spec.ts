@@ -27,10 +27,12 @@ async function colours(page: Page, element: Locator): Promise<number> {
 }
 
 test('?scene=3d opens the 3D courtyard, which draws, and the halls are still a tap away', async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto('/?scene=3d');
   await expect(court3d(page)).toBeVisible();
   await expect(painting(page)).toHaveCount(0);
-  await expect.poll(() => colours(page, court3d(page))).toBeGreaterThan(20);
+  // A screenshot of the whole courtyard, drawn in software on a GPU-less CI runner, can take seconds.
+  await expect.poll(() => colours(page, court3d(page)), { timeout: 20_000 }).toBeGreaterThan(20);
 
   await page.getByRole('region', { name: '中庭', exact: true }).getByRole('link', { name: /求签殿/ }).click();
   await expect(page.getByRole('heading', { name: '求签殿' })).toBeVisible();
