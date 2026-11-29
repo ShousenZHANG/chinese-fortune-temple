@@ -23,6 +23,8 @@ jobs:
         run: npm run build
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Clip check for the 3D pilgrim and guide monk
+        run: npm run clip-check
       - name: Install the Playwright browser
         run: npx playwright install --with-deps chromium
       - name: End-to-end tests against the built site
