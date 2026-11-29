@@ -1,12 +1,16 @@
 // The 3D courtyard, v2 spec 3D step 1: open ground and one placeholder hall, enough to show that three.js draws here
 // and that the court falls back to the 2.5D painting when it cannot. Imported only when this visit's scene mode is
-// 3D (scene-mode.ts), so a 2.5D visit never downloads three.js.
+// 3D (scene-mode.ts), so a 2.5D visit never downloads three.js. The pilgrim and the guide monk (figure.ts) stand in
+// front of the hall, drawn with the ink outline of the approved preview; the courtyard itself is the next step.
 import {
   BoxGeometry, Color, ConeGeometry, DirectionalLight, Fog, HemisphereLight, Mesh, MeshLambertMaterial,
   PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer, type BufferGeometry, type Material,
 } from 'three';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import { h } from '../dom';
 import { tr } from '../i18n';
+import { KenneyFigure } from './figure.ts';
+import { loadModel } from './model.ts';
 
 // Spec 场景模式: if the first five seconds average under 24 frames a second, this device is too slow for 3D. 24, not
 // 30, so a phone hovering around 28–30 is not switched back and forth.
@@ -18,6 +22,7 @@ const EARTH = '#d6c3a0';
 const STONE = '#c3b190';
 const CINNABAR = '#b5432c';
 const TILE = '#4a3f3a';
+const INK = '#3b2f2a';
 
 export interface Court3dOptions {
   /** Measure the first five seconds and call onSlow once if they are too slow. */
@@ -41,6 +46,7 @@ function placeholderCourt(): Scene {
   scene.fog = new Fog(SKY, 30, 75);
   const ground = block(new PlaneGeometry(120, 120), EARTH, 0, 0, 0);
   ground.rotation.x = -Math.PI / 2;
+  (ground.material as Material).userData.outlineParameters = { visible: false }; // a plane's outline is a seam on the horizon
   // A four-sided cone turned square to the axes is a hipped roof; scaled so its eaves overhang the walls.
   const roof = block(new ConeGeometry(1, 1, 4).rotateY(Math.PI / 4), TILE, 0, 5.3, 0);
   roof.scale.set(6.8, 2.6, 4.7);
@@ -91,10 +97,13 @@ function release(renderer: WebGLRenderer, scene: Scene): void {
 /** The 3D court view. Throws when WebGL 2 cannot start, and frees its WebGL context once taken off the page. */
 export function court3d({ checkFrameRate, onSlow }: Court3dOptions): HTMLElement {
   const canvas = h('canvas', { role: 'img',
-    'aria-label': tr('三维中庭：空地上一座殿，还在搭建', 'The courtyard in 3D: one hall on open ground, still being built') });
+    'aria-label': tr('三维中庭：空地上一座殿，殿前站着香客和小和尚，还在搭建',
+      'The courtyard in 3D: a pilgrim and the guide monk before one hall on open ground, still being built') });
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const ink = new OutlineEffect(renderer, { defaultThickness: 0.0042, defaultColor: new Color(INK).toArray(), defaultAlpha: 0.95 });
   const scene = placeholderCourt();
+  const figures: KenneyFigure[] = [];
   const camera = new PerspectiveCamera(40, 2, 0.5, 200);
   camera.position.set(0, 7, 20);
   camera.lookAt(0, 2.6, 0);
@@ -112,6 +121,17 @@ export function court3d({ checkFrameRate, onSlow }: Court3dOptions): HTMLElement
   measured ||= checkFrameRate;
 
   let shown = false;
+  void loadModel().then((gltf) => {
+    if (shown && !canvas.isConnected) return;
+    const pilgrim = new KenneyFigure(gltf, 'pilgrim');
+    const monk = new KenneyFigure(gltf, 'monk');
+    pilgrim.root.position.set(-1.1, 0, 6);
+    monk.root.position.set(1.1, 0, 6);
+    monk.setAct('gassho');
+    figures.push(pilgrim, monk);
+    scene.add(pilgrim.root, monk.root);
+  }).catch(() => undefined); // the hall still stands without them
+  let last = -1;
   renderer.setAnimationLoop((now) => {
     if (!canvas.isConnected) {
       if (!shown) return;
@@ -121,7 +141,10 @@ export function court3d({ checkFrameRate, onSlow }: Court3dOptions): HTMLElement
       return;
     }
     shown = true;
-    renderer.render(scene, camera);
+    const dt = last < 0 ? 0 : Math.min(0.1, (now - last) / 1000);
+    last = now;
+    for (const figure of figures) figure.update(dt);
+    ink.render(scene, camera);
     watch?.(now);
   });
   return h('section', { class: 'scene scene-3d', 'aria-label': tr('中庭全景', 'Courtyard view') }, canvas);

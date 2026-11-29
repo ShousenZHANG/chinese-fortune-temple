@@ -13,7 +13,8 @@
     "preview": "vite preview --host 127.0.0.1 --port 4780 --strictPort",
     "test:e2e": "npm run parity-reference && playwright test",
     "copy-pyodide": "node scripts/copy-pyodide.mjs",
-    "parity-reference": "node scripts/parity-reference.mjs"
+    "parity-reference": "node scripts/parity-reference.mjs",
+    "clip-check": "node scripts/clip-check.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

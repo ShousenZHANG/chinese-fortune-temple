@@ -25,6 +25,10 @@ interface LifeSource {
 }
 
 const SITE_REPO = 'https://github.com/ShousenZHANG/chinese-fortune-temple';
+// The licence lines of Kenney's License.txt (kept whole in src/scene3d/assets/kenney-License.txt).
+const KENNEY_LICENCE = 'Mini Characters (2.0). Created/distributed by Kenney (www.kenney.nl). License: (Creative Commons Zero, CC0). '
+  + 'You can use this content for personal, educational, and commercial purposes. '
+  + 'Support by crediting \'Kenney\' or \'www.kenney.nl\' (this is not a requirement).';
 
 const link = (href: string, text: string) => h('a', { href, rel: 'noopener', target: '_blank' }, text);
 const section = (title: string, ...body: (Node | null)[]) =>
@@ -106,5 +110,12 @@ export function yuanqi(): HTMLElement {
     section(tr('运行库', 'Runtimes'), runtimeSlot),
     section(tr('插画与声音', 'Pictures and sound'),
       h('p', {}, tr('插画由 GPT Image 为本站生成，经本站的 scripts/art.py 裁切、抠图和压缩；声音由浏览器现场合成，没有录音素材；文字用访客设备自带的字体。', 'The pictures were made for this site with GPT Image and cropped, cut out and compressed by its scripts/art.py; sounds are synthesised in the browser from no recordings; text uses the fonts on your device.'))),
+    section(tr('三维人物', '3D figures'),
+      h('p', {}, tr('三维的香客和小和尚用 Kenney 的 Mini Characters 2.0 里的 character-male-d 做底，按 CC0 使用：不署名也可以，这里照样注明。本站只留了待机、走路和点头三段动作，衣饰和配色用代码加上。',
+        'The 3D pilgrim and guide monk are built on character-male-d from Kenney’s Mini Characters 2.0, used under CC0: no credit is required, and it is given here anyway. The site keeps three of its animations (idle, walk and nod) and adds the clothing and colours in code. '),
+        link('https://kenney.nl/assets/mini-characters', 'kenney.nl/assets/mini-characters')),
+      h('p', {}, tr('许可原文：', 'The licence as shipped:')),
+      h('blockquote', { lang: 'en' }, h('p', {}, KENNEY_LICENCE),
+        h('p', {}, link('http://creativecommons.org/publicdomain/zero/1.0/', 'creativecommons.org/publicdomain/zero/1.0/')))),
   );
 }
