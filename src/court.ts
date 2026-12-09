@@ -43,12 +43,14 @@ function upgradeTo3d(figure: HTMLElement, painting: HTMLElement, checkFrameRate:
     if (!painting.isConnected) return;
     const view = court3d({ checkFrameRate, onSlow: () => {
       markSlow();
+      figure.classList.remove('is-3d');
       view.replaceWith(scene());
       figure.before(h('aside', { class: 'reminder', role: 'status' },
         h('p', {}, tr('已换成 2.5D，可在设置里换回 3D。', 'Switched to 2.5D. You can switch back to 3D in Settings.')),
         h('a', { href: '#/shezhi' }, tr('去设置', 'Open Settings'))));
     } });
     painting.replaceWith(view);
+    figure.classList.add('is-3d');
   }).catch(() => undefined);
 }
 
